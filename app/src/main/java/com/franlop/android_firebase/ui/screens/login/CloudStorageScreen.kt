@@ -35,7 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,11 +47,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.transform.RoundedCornersTransformation
 import com.franlop.android_firebase.utils.CloudStorageManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,12 +65,12 @@ import java.util.Locale
 @Composable
 fun CloudStorageScreen() {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val storage = remember { CloudStorageManager(context) }
-    val scope = rememberCoroutineScope()
 
     var gallery by remember { mutableStateOf<List<String>>(emptyList()) }
-    var currentFile by remember { mutableStateOf<File?>(null) }
-    var currentUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingUriString by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         try {
@@ -79,19 +83,28 @@ fun CloudStorageScreen() {
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        val file = currentFile
-        val uri = currentUri
-        if (success && file != null && uri != null) {
-            scope.launch {
+        val fileName = pendingFileName
+        val uriString = pendingUriString
+        pendingFileName = null
+        pendingUriString = null
+
+        if (success && fileName != null && uriString != null) {
+            val uri = Uri.parse(uriString)
+            lifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    storage.uploadFile(file.name, uri)
-                    gallery = storage.getUserImages()
+                    storage.uploadFile(fileName, uri)
+                    val updatedGallery = storage.getUserImages()
+                    withContext(Dispatchers.Main) {
+                        gallery = updatedGallery
+                    }
                 } catch (e: Exception) {
-                    Toast.makeText(
-                        context,
-                        "Error al subir foto: ${e.message}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            context,
+                            "Error al subir foto: ${e.message}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }
@@ -104,8 +117,8 @@ fun CloudStorageScreen() {
             "${context.packageName}.provider",
             file
         )
-        currentFile = file
-        currentUri = uri
+        pendingFileName = file.name
+        pendingUriString = uri.toString()
         cameraLauncher.launch(uri)
     }
 
