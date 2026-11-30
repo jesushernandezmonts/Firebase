@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.ExitToApp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,20 +56,41 @@ import com.franlop.android_firebase.ui.navigation.Routes
 import com.franlop.android_firebase.ui.screens.login.ContactsScreen
 import com.franlop.android_firebase.ui.screens.login.NotesScreen
 import com.franlop.android_firebase.utils.AnalyticsManager
+import com.franlop.android_firebase.utils.AuthManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(analytics: AnalyticsManager, navigation: NavController) {
+fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavController) {
     analytics.logScreenView(screenName = Routes.Home.route)
     val navController = rememberNavController()
 
     var showDialog by remember { mutableStateOf(false) }
+    val user = auth.getCurrentUser()
 
     val onLogoutConfirmed: () -> Unit = {
-
+        analytics.logButtonClicked("Cerrar sesión")
+        auth.signOut()
+        navigation.navigate(Routes.Login.route) {
+            popUpTo(Routes.Home.route) {
+                inclusive = true
+            }
+        }
     }
 
-    Scaffold (
+    val displayName = when {
+        user != null && !user.displayName.isNullOrBlank() -> user.displayName ?: "Usuario"
+        user != null && user.isAnonymous -> "Invitado Anónimo"
+        user != null && !user.email.isNullOrBlank() -> user.email?.substringBefore("@") ?: "Usuario"
+        else -> "Usuario"
+    }
+
+    val displaySubtitle = when {
+        user != null && user.isAnonymous -> "Modo Invitado"
+        user != null && !user.email.isNullOrBlank() -> user.email ?: ""
+        else -> "Sin correo asociado"
+    }
+
+    Scaffold(
         topBar = {
             TopAppBar(
                 title = {
@@ -78,21 +98,44 @@ fun HomeScreen(analytics: AnalyticsManager, navigation: NavController) {
                         horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (user?.photoUrl != null) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(user.photoUrl)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = "Foto de perfil",
+                                placeholder = painterResource(id = R.drawable.profile),
+                                error = painterResource(id = R.drawable.profile),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(id = R.drawable.profile),
+                                contentDescription = "Foto de perfil por defecto",
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                            )
+                        }
 
-
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Bienvenidx",
-                                fontSize = 20.sp,
+                                text = "Hola, $displayName",
+                                fontSize = 16.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Usuario",
+                                text = displaySubtitle,
                                 fontSize = 12.sp,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 },
@@ -103,7 +146,7 @@ fun HomeScreen(analytics: AnalyticsManager, navigation: NavController) {
                             showDialog = true
                         }
                     ) {
-                        Icon(Icons.Outlined.ExitToApp, contentDescription = "Cerrar sesión")
+                        Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = "Cerrar sesión")
                     }
                 }
             )
@@ -111,13 +154,16 @@ fun HomeScreen(analytics: AnalyticsManager, navigation: NavController) {
         bottomBar = {
             BottomBar(navController = navController)
         }
-    ){ contentPadding ->
+    ) { contentPadding ->
         Box(modifier = Modifier.padding(contentPadding)) {
             if (showDialog) {
-                LogoutDialog(onConfirmLogout = {
-                    onLogoutConfirmed()
-                    showDialog = false
-                }, onDismiss = { showDialog = false })
+                LogoutDialog(
+                    onConfirmLogout = {
+                        showDialog = false
+                        onLogoutConfirmed()
+                    },
+                    onDismiss = { showDialog = false }
+                )
             }
             BottomNavGraph(navController = navController)
         }
@@ -156,10 +202,10 @@ fun BottomBar(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     NavigationBar {
-        screens.forEach { screens ->
+        screens.forEach { screen ->
             if (currentDestination != null) {
                 AddItem(
-                    screens = screens,
+                    screens = screen,
                     currentDestination = currentDestination,
                     navController = navController
                 )
@@ -172,10 +218,10 @@ fun BottomBar(navController: NavHostController) {
 fun RowScope.AddItem(screens: BottomNavScreen, currentDestination: NavDestination, navController: NavHostController) {
     NavigationBarItem(
         label = { Text(text = screens.title) },
-        icon = { Icon(imageVector = screens.icon, contentDescription = "Icons") },
-        selected = currentDestination.hierarchy?.any {
+        icon = { Icon(imageVector = screens.icon, contentDescription = screens.title) },
+        selected = currentDestination.hierarchy.any {
             it.route == screens.route
-        } == true,
+        },
         onClick = {
             navController.navigate(screens.route) {
                 popUpTo(navController.graph.id)
@@ -206,6 +252,6 @@ sealed class BottomNavScreen(val route: String, val title: String, val icon: Ima
     object Note : BottomNavScreen(
         route = "notes",
         title = "Notas",
-        icon = Icons.Default.List
+        icon = Icons.AutoMirrored.Filled.List
     )
 }

@@ -2,6 +2,7 @@ package com.franlop.android_firebase.ui.navigation
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -12,36 +13,49 @@ import com.franlop.android_firebase.ui.screens.auth.ForgotPasswordScreen
 import com.franlop.android_firebase.ui.screens.auth.LoginScreen
 import com.franlop.android_firebase.ui.screens.auth.SignUpScreen
 import com.franlop.android_firebase.utils.AnalyticsManager
+import com.franlop.android_firebase.utils.AuthManager
 
 @Composable
 fun Navigation(context: Context, navController: NavHostController = rememberNavController()) {
-    var analytics: AnalyticsManager = AnalyticsManager(context)
+    val analytics = remember { AnalyticsManager(context) }
+    val auth = remember { AuthManager(context) }
+
+    val startDestination = if (auth.getCurrentUser() != null) {
+        Routes.Home.route
+    } else {
+        Routes.Login.route
+    }
 
     Screen {
         NavHost(
             navController = navController,
-            startDestination = Routes.Login.route
+            startDestination = startDestination
         ) {
             composable(Routes.Login.route) {
                 LoginScreen(
                     analytics = analytics,
-                    navigation = navController,
+                    auth = auth,
+                    navigation = navController
                 )
             }
             composable(Routes.Home.route) {
                 HomeScreen(
                     analytics = analytics,
-                    navigation = navController)
+                    auth = auth,
+                    navigation = navController
+                )
             }
             composable(Routes.SignUp.route) {
                 SignUpScreen(
                     analytics = analytics,
+                    auth = auth,
                     navigation = navController
                 )
             }
             composable(Routes.ForgotPassword.route) {
                 ForgotPasswordScreen(
                     analytics = analytics,
+                    auth = auth,
                     navigation = navController
                 )
             }
