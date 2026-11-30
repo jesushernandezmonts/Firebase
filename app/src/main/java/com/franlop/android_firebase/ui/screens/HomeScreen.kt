@@ -29,12 +29,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -63,6 +65,11 @@ import com.franlop.android_firebase.utils.AuthManager
 import com.google.firebase.Firebase
 import com.google.firebase.crashlytics.crashlytics
 import com.google.firebase.crashlytics.setCustomKeys
+import com.google.firebase.remoteconfig.ConfigUpdate
+import com.google.firebase.remoteconfig.ConfigUpdateListener
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigException
+import com.google.firebase.remoteconfig.remoteConfig
+import com.google.firebase.remoteconfig.remoteConfigSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,6 +79,49 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
 
     var showDialog by remember { mutableStateOf(false) }
     val user = auth.getCurrentUser()
+
+    val remoteConfig = remember { Firebase.remoteConfig }
+    var welcomeMessage by remember { mutableStateOf("Bienvenido") }
+    var isButtonVisible by remember { mutableStateOf(true) }
+
+    DisposableEffect(remoteConfig) {
+        val configSettings = remoteConfigSettings {
+            minimumFetchIntervalInSeconds = 3600
+        }
+        remoteConfig.setConfigSettingsAsync(configSettings)
+        remoteConfig.setDefaultsAsync(R.xml.remote_config_defaults)
+
+        welcomeMessage = remoteConfig.getString("welcome_message")
+        isButtonVisible = remoteConfig.getBoolean("is_button_visible")
+
+        remoteConfig.fetchAndActivate().addOnCompleteListener { task ->
+            if (task.isSuccessful) {
+                welcomeMessage = remoteConfig.getString("welcome_message")
+                isButtonVisible = remoteConfig.getBoolean("is_button_visible")
+            }
+        }
+
+        val registration = remoteConfig.addOnConfigUpdateListener(object : ConfigUpdateListener {
+            override fun onUpdate(configUpdate: ConfigUpdate) {
+                if (configUpdate.updatedKeys.contains("welcome_message") ||
+                    configUpdate.updatedKeys.contains("is_button_visible")
+                ) {
+                    remoteConfig.activate().addOnCompleteListener {
+                        welcomeMessage = remoteConfig.getString("welcome_message")
+                        isButtonVisible = remoteConfig.getBoolean("is_button_visible")
+                    }
+                }
+            }
+
+            override fun onError(error: FirebaseRemoteConfigException) {
+                // Keep current defaults/cached values on real-time listener error
+            }
+        })
+
+        onDispose {
+            registration.remove()
+        }
+    }
 
     val onLogoutConfirmed: () -> Unit = {
         analytics.logButtonClicked("Cerrar sesión")
@@ -84,10 +134,8 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
     }
 
     val displayName = when {
-        user != null && !user.displayName.isNullOrBlank() -> user.displayName ?: "Usuario"
-        user != null && user.isAnonymous -> "Invitado Anónimo"
-        user != null && !user.email.isNullOrBlank() -> user.email?.substringBefore("@") ?: "Usuario"
-        else -> "Usuario"
+        user != null && !user.displayName.isNullOrBlank() -> "Hola, ${user.displayName}"
+        else -> welcomeMessage
     }
 
     val displaySubtitle = when {
@@ -131,7 +179,7 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Hola, $displayName",
+                                text = displayName,
                                 fontSize = 16.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -148,6 +196,8 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                 colors = TopAppBarDefaults.topAppBarColors(),
                 actions = {
                     IconButton(
+                        enabled = isButtonVisible,
+                        modifier = Modifier.alpha(if (isButtonVisible) 1f else 0f),
                         onClick = {
                             val crashlytics = Firebase.crashlytics
                             crashlytics.setUserId(user?.uid ?: "No Id")
