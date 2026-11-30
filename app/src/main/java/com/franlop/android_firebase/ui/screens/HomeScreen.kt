@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +60,9 @@ import com.franlop.android_firebase.ui.screens.login.ContactsScreen
 import com.franlop.android_firebase.ui.screens.login.NotesScreen
 import com.franlop.android_firebase.utils.AnalyticsManager
 import com.franlop.android_firebase.utils.AuthManager
+import com.google.firebase.Firebase
+import com.google.firebase.crashlytics.crashlytics
+import com.google.firebase.crashlytics.setCustomKeys
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,6 +147,24 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                 },
                 colors = TopAppBarDefaults.topAppBarColors(),
                 actions = {
+                    IconButton(
+                        onClick = {
+                            val crashlytics = Firebase.crashlytics
+                            crashlytics.setUserId(user?.uid ?: "No Id")
+                            crashlytics.setCustomKeys {
+                                key("str", "hello")
+                                key("bool", true)
+                                key("int", 5)
+                                key("long", 5L)
+                                key("float", 1.0f)
+                                key("double", 1.0)
+                            }
+                            crashlytics.log("Crash forzado desde HomeScreen")
+                            throw RuntimeException("Error forzado desde HomeScreen")
+                        }
+                    ) {
+                        Icon(Icons.Default.Warning, contentDescription = "Forzar error Crashlytics")
+                    }
                     IconButton(
                         onClick = {
                             showDialog = true

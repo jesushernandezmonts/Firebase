@@ -54,6 +54,8 @@ import com.franlop.android_firebase.ui.theme.Purple40
 import com.franlop.android_firebase.utils.AnalyticsManager
 import com.franlop.android_firebase.utils.AuthManager
 import com.franlop.android_firebase.utils.AuthRes
+import com.google.firebase.Firebase
+import com.google.firebase.crashlytics.crashlytics
 import kotlinx.coroutines.launch
 
 @Composable
@@ -206,6 +208,24 @@ fun LoginScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavC
                 fontFamily = FontFamily.Default,
                 textDecoration = TextDecoration.Underline,
                 color = Purple40
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Forzar cierre Crashlytics",
+            modifier = Modifier
+                .clickable {
+                    val crashlytics = Firebase.crashlytics
+                    crashlytics.setCustomKey("pruebaClave", "Valor de prueba")
+                    crashlytics.log("Crash forzado desde Login")
+                    throw RuntimeException("Error forzado desde LoginScreen")
+                },
+            style = TextStyle(
+                fontSize = 14.sp,
+                fontFamily = FontFamily.Default,
+                textDecoration = TextDecoration.Underline,
+                color = Color.Red
             )
         )
     }
