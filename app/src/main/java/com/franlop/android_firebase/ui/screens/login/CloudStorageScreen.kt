@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Environment
+import android.util.Base64
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -146,10 +147,13 @@ fun CloudStorageScreen() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(gallery) { imageUrl ->
+                items(gallery) { base64String ->
+                    val imageBytes = remember(base64String) {
+                        Base64.decode(base64String, Base64.DEFAULT)
+                    }
                     AsyncImage(
                         model = ImageRequest.Builder(context)
-                            .data(imageUrl)
+                            .data(imageBytes)
                             .crossfade(true)
                             .transformations(RoundedCornersTransformation(16f))
                             .build(),
