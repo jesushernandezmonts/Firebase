@@ -158,8 +158,8 @@ fun ContactItem(contact: Contact, realtime: RealtimeManager) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = contact.email,
-                    fontWeight = FontWeight.Thin,
-                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 14.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

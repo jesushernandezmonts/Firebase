@@ -161,7 +161,7 @@ fun NoteItem(note: Note, firestore: FirestoreManager, scope: CoroutineScope) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = note.content,
-                fontWeight = FontWeight.Thin,
+                fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
                 lineHeight = 18.sp
             )
