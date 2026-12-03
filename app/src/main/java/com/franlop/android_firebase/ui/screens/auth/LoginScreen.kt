@@ -107,7 +107,7 @@ fun LoginScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavC
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 70.dp),
+                .padding(bottom = 96.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -194,40 +194,45 @@ fun LoginScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavC
             Spacer(modifier = Modifier.height(20.dp))
         }
 
-        Text(
-            text = "¿No tienes una cuenta? Regístrate",
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(20.dp)
-                .clickable {
-                    analytics.logButtonClicked("Click: No tienes una cuenta? Regístrate")
-                    navigation.navigate(Routes.SignUp.route)
-                },
-            style = TextStyle(
-                fontSize = 14.sp,
-                fontFamily = FontFamily.Default,
-                textDecoration = TextDecoration.Underline,
-                color = Purple40
+                .padding(bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "¿No tienes una cuenta? Regístrate",
+                modifier = Modifier
+                    .clickable {
+                        analytics.logButtonClicked("Click: No tienes una cuenta? Regístrate")
+                        navigation.navigate(Routes.SignUp.route)
+                    },
+                style = TextStyle(
+                    fontSize = 14.sp,
+                    fontFamily = FontFamily.Default,
+                    textDecoration = TextDecoration.Underline,
+                    color = Purple40
+                )
             )
-        )
 
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "Forzar cierre Crashlytics",
-            modifier = Modifier
-                .clickable {
-                    val crashlytics = Firebase.crashlytics
-                    crashlytics.setCustomKey("pruebaClave", "Valor de prueba")
-                    crashlytics.log("Crash forzado desde Login")
-                    throw RuntimeException("Error forzado desde LoginScreen")
-                },
-            style = TextStyle(
-                fontSize = 14.sp,
-                fontFamily = FontFamily.Default,
-                textDecoration = TextDecoration.Underline,
-                color = Color.Red
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Forzar cierre Crashlytics",
+                modifier = Modifier
+                    .clickable {
+                        val crashlytics = Firebase.crashlytics
+                        crashlytics.setCustomKey("pruebaClave", "Valor de prueba")
+                        crashlytics.log("Crash forzado desde Login")
+                        throw RuntimeException("Error forzado desde LoginScreen")
+                    },
+                style = TextStyle(
+                    fontSize = 14.sp,
+                    fontFamily = FontFamily.Default,
+                    textDecoration = TextDecoration.Underline,
+                    color = Color.Red
+                )
             )
-        )
+        }
     }
 }
 
